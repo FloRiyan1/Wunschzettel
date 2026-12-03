@@ -1,0 +1,16 @@
+services:
+  wunschzettel:
+    build: .
+    container_name: wunschzettel
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      DATA_FILE: /app/data/wishlist.json
+      # Optional: festes Passwort über Umgebungsvariable setzen
+      # ADMIN_PASSWORD: dein-sicheres-passwort
+    volumes:
+      - wunschzettel_data:/app/data
+
+volumes:
+  wunschzettel_data:

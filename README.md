@@ -11,7 +11,32 @@ Eine schlanke, selbst gehostete Wunschzettel-Web-App mit Node.js (ohne externe P
 - **Überraschungsmodus**: Standardmäßig aktiv — im eingeloggten Zustand blendet der Server alle Reservierungen für dich aus, sodass die Überraschung erhalten bleibt. In den Einstellungen jederzeit umschaltbar.
 - **JSON-Backup**: Exportiere deinen Wunschzettel jederzeit als JSON-Datei.
 
-## Lokal starten
+## Mit Docker starten
+
+### Mit Docker Compose (empfohlen)
+
+```bash
+docker compose up -d --build
+```
+
+Die Website ist danach unter `http://localhost:3001` erreichbar. Deine Wünsche und dein Passwort bleiben im Docker-Volume `wunschzettel_data` dauerhaft gespeichert.
+
+Zum Stoppen:
+
+```bash
+docker compose down
+```
+
+### Direkt mit Docker (ohne Compose)
+
+```bash
+docker build -t wunschzettel .
+docker run -d --name wunschzettel -p 3001:3001 -v wunschzettel_data:/app/data --restart unless-stopped wunschzettel
+```
+
+Optional kannst du ein festes Passwort per `-e ADMIN_PASSWORD=dein-passwort` mitgeben (oder in `docker-compose.yml` einkommentieren).
+
+## Lokal ohne Docker starten
 
 Voraussetzung: **Node.js 18 oder neuer** (keine `npm install`-Abhängigkeiten nötig).
 
