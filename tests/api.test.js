@@ -68,11 +68,31 @@ describe('Wunschzettel API & Security', () => {
     }
   });
 
-  it('serves static HTML homepage', async () => {
+  it('serves static HTML homepage and supports subpath reverse proxies', async () => {
     const res = await request(baseUrl, '/');
     assert.equal(res.status, 200);
     assert.match(res.text, /Mein Wunschzettel/);
+    assert.match(res.text, /href="styles\.css"/);
+    assert.match(res.text, /src="app\.js"/);
     assert.equal(res.headers.get('x-frame-options'), 'DENY');
+
+    // Subpath without trailing slash redirects so relative assets work
+    const redirectRes = await fetch(`${baseUrl}/wunschzettel`, { redirect: 'manual' });
+    assert.equal(redirectRes.status, 301);
+    assert.equal(redirectRes.headers.get('location'), '/wunschzettel/');
+
+    // Subpath assets & API work even when proxy forwards the prefix
+    const subCss = await request(baseUrl, '/wunschzettel/styles.css');
+    assert.equal(subCss.status, 200);
+    assert.match(subCss.headers.get('content-type'), /text\/css/);
+
+    const subJs = await request(baseUrl, '/wunschzettel/app.js');
+    assert.equal(subJs.status, 200);
+    assert.match(subJs.headers.get('content-type'), /javascript/);
+
+    const subApi = await request(baseUrl, '/wunschzettel/api/wishlist');
+    assert.equal(subApi.status, 200);
+    assert.ok(subApi.json.settings);
   });
 
   it('starts unconfigured and blocks unauthenticated item creation', async () => {

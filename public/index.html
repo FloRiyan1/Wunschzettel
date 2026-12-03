@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Zum Wunschzettel springen</a>
@@ -396,7 +396,7 @@
         <div class="form-alert hidden" id="settingsFormError" role="alert"></div>
 
         <div class="settings-actions-row">
-          <a class="btn btn-outline btn-sm" href="/api/export" download="wunschzettel-backup.json">Backup exportieren (JSON)</a>
+          <a class="btn btn-outline btn-sm" href="api/export" download="wunschzettel-backup.json">Backup exportieren (JSON)</a>
           <button type="submit" class="btn btn-primary" id="settingsSubmitBtn">Einstellungen speichern</button>
         </div>
       </form>
@@ -455,6 +455,6 @@
   <div id="toastRegion" class="toast-region" role="region" aria-label="Benachrichtigungen"></div>
   <div id="ariaAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -210,8 +210,9 @@ function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public
     return true;
   }
 
-  async function serveStatic(req, res, pathname) {
-    const targetPath = pathname === '/' ? '/index.html' : pathname;
+  async function serveStatic(req, res, parsedUrl) {
+    const rawPathname = parsedUrl.pathname;
+    const targetPath = rawPathname === '/' ? '/index.html' : rawPathname;
     const normalized = path.posix.normalize(targetPath);
     if (normalized.includes('..')) {
       sendJson(res, 400, { error: 'Ungültiger Pfad.' });
@@ -231,14 +232,33 @@ function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public
         filePath = path.join(filePath, 'index.html');
       }
     } catch {
-      // SPA fallback only for non-asset routes
-      if (!path.extname(normalized)) {
+      const ext = path.extname(normalized);
+      if (!ext) {
+        // Redirect subpath without trailing slash (e.g. /wunschzettel -> /wunschzettel/)
+        // so relative assets (styles.css, app.js, api/...) resolve within the subpath.
+        if (rawPathname !== '/' && !rawPathname.endsWith('/')) {
+          setSecurityHeaders(res);
+          res.writeHead(301, { Location: `${rawPathname}/${parsedUrl.search}` });
+          res.end();
+          return;
+        }
         filePath = path.join(resolvedPublicDir, 'index.html');
       } else {
-        setSecurityHeaders(res);
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('Nicht gefunden');
-        return;
+        // Support subpath reverse proxies that forward prefixes like /wunschzettel/styles.css
+        const baseName = path.posix.basename(normalized);
+        const fallbackPath = path.resolve(resolvedPublicDir, baseName);
+        if (
+          fallbackPath.startsWith(resolvedPublicDir) &&
+          fs.existsSync(fallbackPath) &&
+          fs.statSync(fallbackPath).isFile()
+        ) {
+          filePath = fallbackPath;
+        } else {
+          setSecurityHeaders(res);
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Nicht gefunden');
+          return;
+        }
       }
     }
 
@@ -262,17 +282,20 @@ function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public
   return async function requestHandler(req, res) {
     try {
       const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-      const pathname = parsedUrl.pathname;
+      const rawPathname = parsedUrl.pathname;
       const method = req.method.toUpperCase();
 
-      if (!pathname.startsWith('/api/')) {
+      const apiIdx = rawPathname.indexOf('/api/');
+      if (apiIdx === -1) {
         if (method !== 'GET' && method !== 'HEAD') {
           sendJson(res, 405, { error: 'Methode nicht erlaubt.' });
           return;
         }
-        await serveStatic(req, res, pathname);
+        await serveStatic(req, res, parsedUrl);
         return;
       }
+
+      const pathname = rawPathname.slice(apiIdx);
 
       // ---- API ROUTES ----
 

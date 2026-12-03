@@ -378,11 +378,12 @@ function initFormValidationA11y() {
 
 // ---- API Helper ----
 async function api(url, { method = 'GET', body, headers = {} } = {}) {
+  const relativeUrl = typeof url === 'string' && url.startsWith('/') ? url.slice(1) : url;
   const reqHeaders = { ...headers };
   if (body !== undefined) {
     reqHeaders['Content-Type'] = 'application/json';
   }
-  const res = await fetch(url, {
+  const res = await fetch(relativeUrl, {
     method,
     headers: reqHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
