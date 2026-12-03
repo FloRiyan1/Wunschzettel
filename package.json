@@ -1,0 +1,15 @@
+{
+  "name": "wunschzettel-app",
+  "version": "1.0.0",
+  "description": "Persönlicher Wunschzettel mit Passwort-Login, Link-Vorschau und Reservierungsfunktion",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

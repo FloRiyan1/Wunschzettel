@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mein Wunschzettel</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c45335'/%3E%3Cpath d='M16 28h32v22a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V28zm-2-8h36v8H14v-8zm18-8c-4.4 0-8 3.6-8 8h8V12zm0 0c4.4 0 8 3.6 8 8h-8V12z' fill='%23faf7f2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Zum Wunschzettel springen</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 12 20 22 4 22 4 12"></polyline>
+            <rect x="2" y="7" width="20" height="5"></rect>
+            <line x1="12" y1="22" x2="12" y2="7"></line>
+            <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
+            <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
+          </svg>
+        </span>
+        <span class="brand-name" id="headerBrand">Wunschzettel</span>
+      </div>
+
+      <nav class="header-actions" aria-label="Aktionen">
+        <button type="button" class="btn btn-ghost" id="shareBtn" title="Link zum Teilen kopieren">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>Teilen</span>
+        </button>
+
+        <button type="button" class="btn btn-primary hidden" id="addWishBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Wunsch hinzufügen</span>
+        </button>
+
+        <button type="button" class="btn btn-ghost hidden" id="settingsBtn" aria-label="Einstellungen öffnen">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span class="hide-sm">Einstellungen</span>
+        </button>
+
+        <button type="button" class="btn btn-outline" id="authBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span id="authBtnLabel">Anmelden</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="mainContent" class="container">
+    <section class="hero" aria-labelledby="wishlistTitle">
+      <div class="hero-content">
+        <span class="occasion-pill hidden" id="occasionBadge"></span>
+        <h1 class="hero-title" id="wishlistTitle">Mein Wunschzettel</h1>
+        <p class="hero-subtitle" id="wishlistSubtitle"></p>
+      </div>
+
+      <div class="hero-stats" id="heroStats" aria-live="polite"></div>
+    </section>
+
+    <div class="banner banner-setup hidden" id="setupBanner" role="status">
+      <div class="banner-body">
+        <strong>Willkommen bei deinem Wunschzettel!</strong>
+        <span>Lege zuerst dein persönliches Passwort fest, damit nur du Wünsche und Links hinzufügen kannst.</span>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="setupBannerBtn">Passwort festlegen</button>
+    </div>
+
+    <div class="banner banner-owner hidden" id="ownerBanner" role="status">
+      <div class="banner-body">
+        <strong id="ownerBannerTitle">Bearbeitungsmodus aktiv</strong>
+        <span id="ownerBannerText">Du kannst Wünsche hinzufügen, bearbeiten und sortieren.</span>
+      </div>
+      <div class="banner-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="bannerSettingsBtn">Einstellungen</button>
+      </div>
+    </div>
+
+    <section class="toolbar" aria-label="Filter und Sortierung">
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="search" id="searchInput" class="search-input" placeholder="Wünsche durchsuchen..." aria-label="Wünsche durchsuchen">
+      </div>
+
+      <div class="toolbar-controls">
+        <div class="segmented" id="availabilityFilter" role="group" aria-label="Verfügbarkeit filtern">
+          <button type="button" class="segmented-btn active" data-availability="all">Alle</button>
+          <button type="button" class="segmented-btn" data-availability="available">Noch frei</button>
+          <button type="button" class="segmented-btn" data-availability="reserved">Reserviert</button>
+        </div>
+
+        <label class="sort-wrap">
+          <span class="visually-hidden">Sortieren nach</span>
+          <select id="sortSelect" class="select-input">
+            <option value="order">Eigene Reihenfolge</option>
+            <option value="priority">Priorität</option>
+            <option value="price-asc">Preis aufsteigend</option>
+            <option value="price-desc">Preis absteigend</option>
+            <option value="newest">Neueste zuerst</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <div class="category-bar hidden" id="categoryBar" role="group" aria-label="Kategorien"></div>
+
+    <section class="wish-grid" id="wishGrid" aria-live="polite" aria-label="Wünsche"></section>
+
+    <section class="empty-state hidden" id="emptyState">
+      <div class="empty-illustration" aria-hidden="true">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 12 20 22 4 22 4 12"></polyline>
+          <rect x="2" y="7" width="20" height="5"></rect>
+          <line x1="12" y1="22" x2="12" y2="7"></line>
+          <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
+          <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
+        </svg>
+      </div>
+      <h2 id="emptyTitle">Noch keine Wünsche vorhanden</h2>
+      <p id="emptyText">Sobald Wünsche eingetragen sind, erscheinen sie hier übersichtlich mit direktem Link.</p>
+      <button type="button" class="btn btn-primary hidden" id="emptyActionBtn">Ersten Wunsch hinzufügen</button>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Besucher können diesen Wunschzettel ohne Anmeldung ansehen und Geschenke reservieren.</p>
+    </div>
+  </footer>
+
+  <!-- Auth Dialog (First-time Setup & Login) -->
+  <dialog id="authDialog" closedby="any" aria-labelledby="authDialogTitle">
+    <div class="dialog-header">
+      <h2 id="authDialogTitle">Anmelden</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Dialog schließen">&times;</button>
+    </div>
+    <form id="authForm" class="dialog-body" novalidate>
+      <p class="dialog-lead" id="authDialogLead">
+        Melde dich mit deinem Passwort an, um neue Wünsche und Links hinzuzufügen.
+      </p>
+
+      <div class="field">
+        <label for="authPassword">Passwort</label>
+        <span id="authPasswordHint" class="hint hidden">Mindestens 6 Zeichen.</span>
+        <input
+          type="password"
+          id="authPassword"
+          name="password"
+          required
+          minlength="6"
+          autocomplete="current-password"
+          data-error="authPasswordError"
+        >
+        <div id="authPasswordError" class="error-msg">
+          <span role="img" aria-label="Fehler">⚠</span> Bitte gib ein gültiges Passwort (mindestens 6 Zeichen) ein.
+        </div>
+      </div>
+
+      <div class="field hidden" id="authConfirmWrap">
+        <label for="authPasswordConfirm">Passwort bestätigen</label>
+        <input
+          type="password"
+          id="authPasswordConfirm"
+          name="passwordConfirm"
+          autocomplete="new-password"
+          data-error="authConfirmError"
+        >
+        <div id="authConfirmError" class="error-msg">
+          <span role="img" aria-label="Fehler">⚠</span> Die Passwörter stimmen nicht überein.
+        </div>
+      </div>
+
+      <div class="form-alert hidden" id="authFormError" role="alert"></div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Abbrechen</button>
+        <button type="submit" class="btn btn-primary" id="authSubmitBtn">Anmelden</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit Wish Dialog -->
+  <dialog id="wishDialog" class="dialog-wide" closedby="any" aria-labelledby="wishDialogTitle">
+    <div class="dialog-header">
+      <h2 id="wishDialogTitle">Neuer Wunsch</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Dialog schließen">&times;</button>
+    </div>
+    <form id="wishForm" class="dialog-body" novalidate>
+      <input type="hidden" id="wishId" name="id">
+
+      <div class="field">
+        <label for="wishUrl">Produkt-Link (URL)</label>
+        <span id="wishUrlHint" class="hint">Füge einen Shop-Link ein und lade optional automatisch Titel, Preis &amp; Bild.</span>
+        <div class="input-with-btn">
+          <input
+            type="url"
+            id="wishUrl"
+            name="url"
+            placeholder="https://www.beispiel-shop.de/produkt"
+            aria-describedby="wishUrlHint"
+            data-error="wishUrlError"
+          >
+          <button type="button" class="btn btn-outline" id="fetchPreviewBtn">Vorschau laden</button>
+        </div>
+        <div id="wishUrlError" class="error-msg">
+          <span role="img" aria-label="Fehler">⚠</span> Bitte gib eine gültige URL mit http:// oder https:// ein.
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="wishTitle">Name des Wunsches *</label>
+        <input
+          type="text"
+          id="wishTitle"
+          name="title"
+          required
+          maxlength="180"
+          placeholder="z. B. Kabellose Kopfhörer, Kochbuch, Keramik-Tasse..."
+          data-error="wishTitleError"
+        >
+        <div id="wishTitleError" class="error-msg">
+          <span role="img" aria-label="Fehler">⚠</span> Bitte gib einen Namen für deinen Wunsch ein.
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="wishPrice">Preis (optional)</label>
+          <input type="text" id="wishPrice" name="price" maxlength="40" placeholder="z. B. 49,99 €">
+        </div>
+
+        <div class="field">
+          <label for="wishCategory">Kategorie</label>
+          <input
+            type="text"
+            id="wishCategory"
+            name="category"
+            list="categorySuggestions"
+            maxlength="40"
+            placeholder="z. B. Technik, Bücher, Wohnen"
+          >
+          <datalist id="categorySuggestions">
+            <option value="Technik"></option>
+            <option value="Bücher"></option>
+            <option value="Mode"></option>
+            <option value="Wohnen"></option>
+            <option value="Küche"></option>
+            <option value="Sport & Freizeit"></option>
+            <option value="Erlebnisse"></option>
+            <option value="Sonstiges"></option>
+          </datalist>
+        </div>
+
+        <div class="field">
+          <label for="wishPriority">Priorität</label>
+          <select id="wishPriority" name="priority">
+            <option value="high">Herzenswunsch</option>
+            <option value="normal" selected>Normal</option>
+            <option value="low">Kleinigkeit</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="wishImageUrl">Bild-URL (optional)</label>
+        <span id="wishImageHint" class="hint">Wird bei „Vorschau laden“ oft automatisch ausgefüllt.</span>
+        <input
+          type="url"
+          id="wishImageUrl"
+          name="imageUrl"
+          placeholder="https://.../bild.jpg"
+          aria-describedby="wishImageHint"
+          data-error="wishImageError"
+        >
+        <div id="wishImageError" class="error-msg">
+          <span role="img" aria-label="Fehler">⚠</span> Bitte gib eine gültige Bild-URL (https://...) ein.
+        </div>
+        <div class="image-preview-box hidden" id="wishImagePreviewWrap">
+          <img id="wishImagePreview" alt="Vorschaubild">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="wishNote">Notiz / Details (optional)</label>
+        <span id="wishNoteHint" class="hint">Hilfreich für Schenkende: z. B. Größe, Farbe, Ausführung.</span>
+        <textarea
+          id="wishNote"
+          name="note"
+          rows="3"
+          maxlength="500"
+          placeholder="z. B. Farbe Salbeigrün, Größe M"
+          aria-describedby="wishNoteHint"
+        ></textarea>
+      </div>
+
+      <div class="form-alert hidden" id="wishFormError" role="alert"></div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Abbrechen</button>
+        <button type="submit" class="btn btn-primary" id="wishSubmitBtn">Wunsch speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Reserve Dialog (Visitors) -->
+  <dialog id="reserveDialog" closedby="any" aria-labelledby="reserveDialogTitle">
+    <div class="dialog-header">
+      <h2 id="reserveDialogTitle">Wunsch reservieren</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Dialog schließen">&times;</button>
+    </div>
+    <form id="reserveForm" class="dialog-body" novalidate>
+      <input type="hidden" id="reserveItemId">
+      <p class="dialog-lead" id="reserveItemSummary"></p>
+
+      <div class="info-callout">
+        Andere Besucher sehen diesen Wunsch danach als <strong>reserviert</strong>, damit nichts doppelt geschenkt wird. Deine Reservierung bleibt in diesem Browser gespeichert, sodass du sie jederzeit wieder aufheben kannst.
+      </div>
+
+      <div class="field">
+        <label for="reserveBy">Dein Name (optional)</label>
+        <span id="reserveByHint" class="hint">Wird anderen Besuchern nicht angezeigt.</span>
+        <input type="text" id="reserveBy" name="by" maxlength="80" placeholder="z. B. Anna" aria-describedby="reserveByHint">
+      </div>
+
+      <div class="field">
+        <label for="reserveNote">Kurze Notiz (optional)</label>
+        <textarea id="reserveNote" name="note" rows="2" maxlength="300" placeholder="z. B. Bring ich zur Feier mit!"></textarea>
+      </div>
+
+      <div class="form-alert hidden" id="reserveFormError" role="alert"></div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Abbrechen</button>
+        <button type="submit" class="btn btn-primary" id="reserveSubmitBtn">Jetzt reservieren</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Owner Settings Dialog -->
+  <dialog id="settingsDialog" class="dialog-wide" closedby="any" aria-labelledby="settingsDialogTitle">
+    <div class="dialog-header">
+      <h2 id="settingsDialogTitle">Wunschzettel-Einstellungen</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Dialog schließen">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <form id="settingsForm" novalidate>
+        <div class="field">
+          <label for="settingsTitle">Titel des Wunschzettels *</label>
+          <input type="text" id="settingsTitle" name="title" required maxlength="100" data-error="settingsTitleError">
+          <div id="settingsTitleError" class="error-msg">
+            <span role="img" aria-label="Fehler">⚠</span> Bitte gib einen Titel an.
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="settingsOccasion">Anlass / Datum (optional)</label>
+          <input type="text" id="settingsOccasion" name="occasion" maxlength="80" placeholder="z. B. Geburtstag · 14. Juni oder Weihnachten 2026">
+        </div>
+
+        <div class="field">
+          <label for="settingsSubtitle">Begrüßungstext für Besucher</label>
+          <textarea id="settingsSubtitle" name="subtitle" rows="3" maxlength="400"></textarea>
+        </div>
+
+        <label class="toggle-card" for="settingsSurpriseMode">
+          <div class="toggle-copy">
+            <strong>Überraschungsmodus</strong>
+            <span>Wenn aktiviert, siehst du im eingeloggten Zustand nicht, welche Wünsche bereits reserviert wurden.</span>
+          </div>
+          <input type="checkbox" id="settingsSurpriseMode" name="surpriseMode" class="toggle-input">
+        </label>
+
+        <div class="form-alert hidden" id="settingsFormError" role="alert"></div>
+
+        <div class="settings-actions-row">
+          <a class="btn btn-outline btn-sm" href="/api/export" download="wunschzettel-backup.json">Backup exportieren (JSON)</a>
+          <button type="submit" class="btn btn-primary" id="settingsSubmitBtn">Einstellungen speichern</button>
+        </div>
+      </form>
+
+      <hr class="divider">
+
+      <form id="passwordChangeForm" class="password-section" novalidate>
+        <h3>Passwort ändern</h3>
+        <p class="hint hidden" id="envPasswordNote">
+          Das Passwort wird aktuell über die Umgebungsvariable <code>ADMIN_PASSWORD</code> verwaltet.
+        </p>
+        <div id="passwordChangeFields">
+          <div class="field-row">
+            <div class="field">
+              <label for="currentPassword">Aktuelles Passwort</label>
+              <input type="password" id="currentPassword" required autocomplete="current-password" data-error="currentPasswordError">
+              <div id="currentPasswordError" class="error-msg">
+                <span role="img" aria-label="Fehler">⚠</span> Bitte gib dein aktuelles Passwort ein.
+              </div>
+            </div>
+            <div class="field">
+              <label for="newPassword">Neues Passwort</label>
+              <span id="newPasswordHint" class="hint">Mindestens 6 Zeichen.</span>
+              <input type="password" id="newPassword" required minlength="6" autocomplete="new-password" aria-describedby="newPasswordHint" data-error="newPasswordError">
+              <div id="newPasswordError" class="error-msg">
+                <span role="img" aria-label="Fehler">⚠</span> Mindestens 6 Zeichen erforderlich.
+              </div>
+            </div>
+          </div>
+          <div class="form-alert hidden" id="passwordFormError" role="alert"></div>
+          <div class="settings-actions-row">
+            <span></span>
+            <button type="submit" class="btn btn-outline btn-sm" id="passwordSubmitBtn">Passwort aktualisieren</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Confirm Action Dialog -->
+  <dialog id="confirmDialog" closedby="any" aria-labelledby="confirmDialogTitle">
+    <div class="dialog-header">
+      <h2 id="confirmDialogTitle">Bestätigen</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Dialog schließen">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-lead" id="confirmDialogText"></p>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Abbrechen</button>
+        <button type="button" class="btn btn-danger" id="confirmDialogAction">Bestätigen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Accessible Toast Region + Live Region fallback -->
+  <div id="toastRegion" class="toast-region" role="region" aria-label="Benachrichtigungen"></div>
+  <div id="ariaAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
