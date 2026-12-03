@@ -39,6 +39,7 @@ const els = {
   ownerBanner: document.getElementById('ownerBanner'),
   ownerBannerTitle: document.getElementById('ownerBannerTitle'),
   ownerBannerText: document.getElementById('ownerBannerText'),
+  bannerBookmarkletBtn: document.getElementById('bannerBookmarkletBtn'),
   bannerSettingsBtn: document.getElementById('bannerSettingsBtn'),
 
   searchInput: document.getElementById('searchInput'),
@@ -101,6 +102,9 @@ const els = {
   settingsSurpriseMode: document.getElementById('settingsSurpriseMode'),
   settingsFormError: document.getElementById('settingsFormError'),
   settingsSubmitBtn: document.getElementById('settingsSubmitBtn'),
+  bookmarkletSection: document.getElementById('bookmarkletSection'),
+  bookmarkletLink: document.getElementById('bookmarkletLink'),
+  copyBookmarkletBtn: document.getElementById('copyBookmarkletBtn'),
 
   passwordChangeForm: document.getElementById('passwordChangeForm'),
   envPasswordNote: document.getElementById('envPasswordNote'),
@@ -120,6 +124,194 @@ const els = {
 };
 
 let pendingConfirmAction = null;
+let pendingPrefillWish = null;
+
+function consumeBookmarkletParams() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('add') !== '1') return null;
+  const prefill = {
+    url: (params.get('url') || '').trim().slice(0, 1200),
+    title: (params.get('title') || '').trim().slice(0, 180),
+    price: (params.get('price') || '').trim().slice(0, 40),
+    imageUrl: (params.get('image') || '').trim().slice(0, 1200),
+    note: (params.get('note') || '').trim().slice(0, 500),
+  };
+  // Clean URL bar so refreshing doesn't re-open the modal
+  window.history.replaceState({}, document.title, window.location.pathname);
+  return prefill;
+}
+
+function maybeOpenPendingPrefill() {
+  if (!pendingPrefillWish) return;
+  if (state.auth.authenticated) {
+    const data = pendingPrefillWish;
+    pendingPrefillWish = null;
+    openWishDialog(null, data);
+  } else {
+    openAuthDialog();
+  }
+}
+
+function buildBookmarkletHref() {
+  const targetBase = window.location.origin + window.location.pathname;
+  const fn = function (dest) {
+    const d = document;
+    const g = (s) => {
+      const el = d.querySelector(s);
+      return el ? (el.content || el.value || el.textContent || '').trim() : '';
+    };
+    const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+    const abs = (u) => {
+      try {
+        return u && !u.startsWith('data:') ? new URL(u, location.href).href : '';
+      } catch {
+        return '';
+      }
+    };
+
+    let ldTitle = '';
+    let ldPrice = '';
+    let ldImg = '';
+    d.querySelectorAll('script[type="application/ld+json"]').forEach((sc) => {
+      try {
+        const q = [JSON.parse(sc.textContent)];
+        let n = 0;
+        while (q.length && n++ < 150) {
+          const x = q.shift();
+          if (!x || typeof x !== 'object') continue;
+          if (Array.isArray(x)) {
+            q.push(...x);
+            continue;
+          }
+          if (Array.isArray(x['@graph'])) q.push(...x['@graph']);
+          if (Array.isArray(x.hasVariant)) q.push(...x.hasVariant.slice(0, 5));
+          if (x.mainEntity) q.push(x.mainEntity);
+          const t = [].concat(x['@type'] || []);
+          if (t.some((v) => /Product/i.test(v))) {
+            if (!ldTitle && typeof x.name === 'string') ldTitle = norm(x.name);
+            if (!ldImg && x.image) {
+              const arr = [].concat(x.image);
+              for (const im of arr) {
+                const u = typeof im === 'string' ? im : im && (im.url || im.contentUrl);
+                if (u && !/\.svg/i.test(u)) {
+                  ldImg = abs(u);
+                  break;
+                }
+              }
+            }
+          }
+          if (!ldPrice && x.offers) {
+            const offs = [].concat(x.offers);
+            for (const o of offs) {
+              if (!o || typeof o !== 'object') continue;
+              const p = o.price ?? o.lowPrice ?? o.priceSpecification?.price;
+              if (p !== undefined && p !== null && String(p).trim() !== '') {
+                const c = o.priceCurrency || 'EUR';
+                const num = parseFloat(String(p).replace(',', '.'));
+                ldPrice = Number.isFinite(num)
+                  ? num.toFixed(2).replace('.', ',') + (c === 'EUR' ? ' €' : ' ' + c)
+                  : String(p);
+                break;
+              }
+            }
+          }
+        }
+      } catch {}
+    });
+
+    let title =
+      norm(g('#productTitle')) ||
+      ldTitle ||
+      norm(g('meta[property="og:title"]')) ||
+      norm(g('h1')) ||
+      norm(d.title);
+    title = title
+      .replace(
+        /\s*(?:[|–—»:-]\s*(?:OTTO.*|H&M.*|C&A.*|Zalando.*|Amazon\..*|MediaMarkt.*|SATURN.*|IKEA.*|ABOUT YOU.*))\s*$/i,
+        ''
+      )
+      .replace(/\s+(?:jetzt\s+)?online\s+kaufen$/i, '')
+      .slice(0, 180);
+
+    let price =
+      norm(g('#corePriceDisplay_desktop_feature_div .a-offscreen')) ||
+      norm(g('#corePrice_feature_div .a-offscreen')) ||
+      norm(g('.apexPriceToPay .a-offscreen')) ||
+      ldPrice ||
+      norm(g('[itemprop="price"]')) ||
+      norm(g('meta[property="product:price:amount"]'));
+    if (!price) {
+      const priceEls = d.querySelectorAll(
+        '[data-testid*="price" i],[data-qa*="price" i],[class*="price" i]'
+      );
+      for (const el of priceEls) {
+        const txt = norm(el.textContent);
+        const m =
+          txt.match(/(?:[€$£]|CHF)?\s*\d{1,5}[.,]\d{2}\s*(?:€|EUR|\$|£|CHF)/i) ||
+          txt.match(/(?:€|\$|£)\s*\d{1,5}[.,]\d{2}/);
+        if (m && txt.length < 40) {
+          price = m[0].replace(/(\d)([€$£])$/, '$1 $2');
+          break;
+        }
+      }
+    }
+    if (price && /^\d+(?:[.,]\d+)?$/.test(price)) {
+      const num = parseFloat(price.replace(',', '.'));
+      if (Number.isFinite(num)) price = num.toFixed(2).replace('.', ',') + ' €';
+    }
+    price = price.replace(/(\d)([€$£])$/, '$1 $2').slice(0, 40);
+
+    let image = '';
+    const amzImg = d.querySelector('#landingImage,#imgBlkFront,#ebooksImgBlkFront');
+    if (amzImg) {
+      image = abs(amzImg.getAttribute('data-old-hires'));
+      if (!image && amzImg.dataset.aDynamicImage) {
+        try {
+          const map = JSON.parse(amzImg.dataset.aDynamicImage);
+          let best = '';
+          let bestA = -1;
+          for (const [u, sz] of Object.entries(map)) {
+            const a = Array.isArray(sz) ? sz[0] * sz[1] : 0;
+            if (a > bestA) {
+              bestA = a;
+              best = u;
+            }
+          }
+          image = abs(best);
+        } catch {}
+      }
+      if (!image) image = abs(amzImg.currentSrc || amzImg.src);
+    }
+    if (!image) {
+      image =
+        ldImg ||
+        abs(g('meta[property="og:image:secure_url"]')) ||
+        abs(g('meta[property="og:image"]'));
+    }
+    if (!image) {
+      let bestImg = '';
+      let bestArea = 25000;
+      d.querySelectorAll('img').forEach((im) => {
+        const src = abs(im.currentSrc || im.src);
+        if (!src || /\.(svg|ico)(\?|$)/i.test(src) || /logo|sprite|icon|avatar/i.test(src)) return;
+        const r = im.getBoundingClientRect();
+        const area = Math.max(im.naturalWidth * im.naturalHeight, r.width * r.height);
+        if (r.width >= 150 && r.height >= 150 && area > bestArea) {
+          bestArea = area;
+          bestImg = src;
+        }
+      });
+      image = bestImg;
+    }
+
+    const canon = d.querySelector('link[rel="canonical"]')?.href;
+    const url = canon && canon.startsWith(location.origin) ? canon : location.href;
+    const params = new URLSearchParams({ add: '1', url, title, price, image });
+    window.open(dest + '?' + params.toString(), '_blank');
+  };
+  const compact = fn.toString().replace(/\s*\n\s*/g, ' ');
+  return `javascript:(${compact})(${JSON.stringify(targetBase)})`;
+}
 
 // ---- Local reservation token storage ----
 function getStoredReservations() {
@@ -942,7 +1134,11 @@ async function handleAuthSubmit(e) {
     });
     els.authDialog.close();
     await loadWishlist();
-    showToast(isSetup ? 'Passwort eingerichtet! Du bist jetzt angemeldet.' : 'Erfolgreich angemeldet.');
+    if (pendingPrefillWish) {
+      maybeOpenPendingPrefill();
+    } else {
+      showToast(isSetup ? 'Passwort eingerichtet! Du bist jetzt angemeldet.' : 'Erfolgreich angemeldet.');
+    }
   } catch (err) {
     els.authFormError.textContent = err.message;
     els.authFormError.classList.remove('hidden');
@@ -1007,7 +1203,7 @@ async function uploadImageFile(file) {
   }
 }
 
-function openWishDialog(item = null) {
+function openWishDialog(item = null, prefill = null) {
   els.wishForm.reset();
   els.wishFormError.classList.add('hidden');
   els.wishFormNotice.classList.add('hidden');
@@ -1029,11 +1225,24 @@ function openWishDialog(item = null) {
     els.wishSubmitBtn.textContent = 'Wunsch hinzufügen';
     els.wishId.value = '';
     els.wishPriority.value = 'normal';
-    updateImagePreview('');
+    if (prefill) {
+      els.wishUrl.value = prefill.url || '';
+      els.wishTitle.value = prefill.title || '';
+      els.wishPrice.value = prefill.price || '';
+      els.wishImageUrl.value = prefill.imageUrl || '';
+      els.wishNote.value = prefill.note || '';
+      updateImagePreview(prefill.imageUrl || '');
+    } else {
+      updateImagePreview('');
+    }
   }
 
   els.wishDialog.showModal();
-  els.wishUrl.focus();
+  if (prefill && prefill.title) {
+    els.wishTitle.focus();
+  } else {
+    els.wishUrl.focus();
+  }
 }
 
 async function handleFetchPreview() {
@@ -1251,7 +1460,7 @@ async function handleVisitorUnreserve(item) {
 }
 
 // ---- Settings Dialog ----
-function openSettingsDialog() {
+function openSettingsDialog({ scrollToBookmarklet = false } = {}) {
   els.settingsFormError.classList.add('hidden');
   els.passwordFormError.classList.add('hidden');
   els.passwordChangeForm.reset();
@@ -1260,13 +1469,18 @@ function openSettingsDialog() {
   els.settingsOccasion.value = state.settings.occasion || '';
   els.settingsSubtitle.value = state.settings.subtitle || '';
   els.settingsSurpriseMode.checked = Boolean(state.settings.surpriseMode);
+  els.bookmarkletLink.href = buildBookmarkletHref();
 
   const managedByEnv = Boolean(state.auth.managedByEnv);
   els.envPasswordNote.classList.toggle('hidden', !managedByEnv);
   els.passwordChangeFields.classList.toggle('hidden', managedByEnv);
 
   els.settingsDialog.showModal();
-  els.settingsTitle.focus();
+  if (scrollToBookmarklet) {
+    els.bookmarkletSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    els.settingsTitle.focus();
+  }
 }
 
 async function handleSettingsSubmit(e) {
@@ -1356,8 +1570,26 @@ function bindEvents() {
   els.shareBtn.addEventListener('click', handleShare);
   els.addWishBtn.addEventListener('click', () => openWishDialog());
   els.emptyActionBtn.addEventListener('click', () => openWishDialog());
-  els.settingsBtn.addEventListener('click', openSettingsDialog);
-  els.bannerSettingsBtn.addEventListener('click', openSettingsDialog);
+  els.settingsBtn.addEventListener('click', () => openSettingsDialog());
+  els.bannerSettingsBtn.addEventListener('click', () => openSettingsDialog());
+  els.bannerBookmarkletBtn.addEventListener('click', () =>
+    openSettingsDialog({ scrollToBookmarklet: true })
+  );
+  els.bookmarkletLink.addEventListener('click', (e) => {
+    e.preventDefault();
+    els.copyBookmarkletBtn.focus();
+  });
+  els.copyBookmarkletBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(buildBookmarkletHref());
+      els.copyBookmarkletBtn.textContent = 'Kopiert ✓';
+      setTimeout(() => {
+        els.copyBookmarkletBtn.textContent = 'Code kopieren';
+      }, 2000);
+    } catch {
+      els.copyBookmarkletBtn.textContent = 'Bitte Button ziehen';
+    }
+  });
   els.setupBannerBtn.addEventListener('click', openAuthDialog);
 
   els.authBtn.addEventListener('click', () => {
@@ -1458,7 +1690,12 @@ function bindEvents() {
 initDialogs();
 initFormValidationA11y();
 bindEvents();
+pendingPrefillWish = consumeBookmarkletParams();
 
-loadWishlist().catch((err) => {
-  showToast(`Wunschzettel konnte nicht geladen werden: ${err.message}`, { variant: 'error' });
-});
+loadWishlist()
+  .then(() => {
+    maybeOpenPendingPrefill();
+  })
+  .catch((err) => {
+    showToast(`Wunschzettel konnte nicht geladen werden: ${err.message}`, { variant: 'error' });
+  });

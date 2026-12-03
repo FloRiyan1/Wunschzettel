@@ -1110,6 +1110,37 @@ dialog::backdrop {
   margin: 0.35rem 0;
 }
 
+.bookmarklet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.bookmarklet-section h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+}
+
+.bookmarklet-box {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg);
+}
+
+.bookmarklet-drag {
+  cursor: grab;
+}
+
+.bookmarklet-drag:active {
+  cursor: grabbing;
+}
+
 .password-section {
   display: flex;
   flex-direction: column;
