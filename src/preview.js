@@ -773,15 +773,29 @@ function parseHtmlMetadata(html, finalUrl) {
         metas['pricecurrency'] ||
         'EUR';
       price = formatPrice(metaAmount, currency);
+    } else if (
+      metas['twitter:data1'] &&
+      /^(?:[€$£]|CHF)?\s*\d[\d.,]*\s*(?:€|EUR|\$|£|CHF)?$/i.test(metas['twitter:data1'].trim()) &&
+      /(?:€|EUR|\$|£|CHF)/i.test(metas['twitter:data1'])
+    ) {
+      price = metas['twitter:data1'].trim();
+    } else {
+      const dataPriceMatch = html.match(/data-(?:product-)?price=["'](\d+(?:[.,]\d{1,2})?)["']/i);
+      if (dataPriceMatch) {
+        price = formatPrice(dataPriceMatch[1], 'EUR');
+      }
     }
   }
 
-  const description =
+  const description = cleanPageTitle(
     metas['og:description'] ||
-    metas['description'] ||
-    jsonLd.description ||
-    amazonMeta.description ||
-    '';
+      metas['description'] ||
+      jsonLd.description ||
+      amazonMeta.description ||
+      ''
+  );
+
+  price = price.replace(/(\d)([€$£])$/, '$1 $2').trim();
 
   return {
     url: finalUrl,

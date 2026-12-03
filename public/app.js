@@ -1371,18 +1371,23 @@ function bindEvents() {
   els.authForm.addEventListener('submit', handleAuthSubmit);
   els.wishForm.addEventListener('submit', handleWishSubmit);
   els.fetchPreviewBtn.addEventListener('click', handleFetchPreview);
-  els.wishUrl.addEventListener('paste', () => {
-    setTimeout(() => {
-      if (
-        els.wishUrl.value.trim() &&
-        !els.wishTitle.value.trim() &&
-        !els.wishImageUrl.value.trim() &&
-        !els.fetchPreviewBtn.disabled
-      ) {
-        handleFetchPreview();
-      }
-    }, 60);
-  });
+
+  let lastAutoPreviewUrl = '';
+  const maybeAutoFetchPreview = () => {
+    const val = els.wishUrl.value.trim();
+    if (
+      val &&
+      val !== lastAutoPreviewUrl &&
+      !els.wishTitle.value.trim() &&
+      !els.wishImageUrl.value.trim() &&
+      !els.fetchPreviewBtn.disabled
+    ) {
+      lastAutoPreviewUrl = val;
+      handleFetchPreview();
+    }
+  };
+  els.wishUrl.addEventListener('paste', () => setTimeout(maybeAutoFetchPreview, 60));
+  els.wishUrl.addEventListener('change', maybeAutoFetchPreview);
   els.uploadImageBtn.addEventListener('click', () => els.wishImageFile.click());
   els.wishImageFile.addEventListener('change', () => {
     const file = els.wishImageFile.files?.[0];
