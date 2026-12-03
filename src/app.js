@@ -9,7 +9,9 @@ const { hashToken, safeEqualHex } = require('./auth');
 const { fetchLinkPreview } = require('./preview');
 
 const MAX_BODY_BYTES = 256 * 1024;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_PRIORITIES = new Set(['high', 'normal', 'low']);
+const UPLOAD_FILENAME_RE = /^[a-f0-9-]{36}\.(png|jpg|webp|gif)$/i;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -22,9 +24,63 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.gif': 'image/gif',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
 };
+
+function detectImageExtension(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'jpg';
+  }
+  // GIF: GIF87a or GIF89a
+  if (buf.subarray(0, 4).toString('ascii') === 'GIF8') {
+    return 'gif';
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+function readRawBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        const err = new Error('Datei ist zu groß (maximal 5 MB).');
+        err.statusCode = 413;
+        reject(err);
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
 
 function sanitizeText(value, maxLen = 200) {
   if (typeof value !== 'string') return '';
@@ -50,6 +106,17 @@ function sanitizeOptionalUrl(raw) {
     throw err;
   }
   return parsed.toString().slice(0, 1200);
+}
+
+function sanitizeOptionalImageUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const localMatch = trimmed.match(/^\/?uploads\/([a-f0-9-]{36}\.(?:png|jpg|webp|gif))$/i);
+  if (localMatch) {
+    return `uploads/${localMatch[1].toLowerCase()}`;
+  }
+  return sanitizeOptionalUrl(trimmed);
 }
 
 function getClientIp(req) {
@@ -201,6 +268,7 @@ function projectItem(item, { isOwner, surpriseMode, visitorTokenHashes }) {
 
 function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public') }) {
   const resolvedPublicDir = path.resolve(publicDir);
+  const uploadsDir = path.resolve(store.dirPath, 'uploads');
 
   function requireOwner(req, res) {
     if (!auth.isAuthenticated(req)) {
@@ -289,6 +357,38 @@ function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public
       if (apiIdx === -1) {
         if (method !== 'GET' && method !== 'HEAD') {
           sendJson(res, 405, { error: 'Methode nicht erlaubt.' });
+          return;
+        }
+        // Serve uploaded product images (/uploads/<uuid>.<ext> or /<subpath>/uploads/<uuid>.<ext>)
+        const uploadMatch = rawPathname.match(/(?:^|\/)uploads\/([^/]+)$/);
+        if (uploadMatch) {
+          const filename = uploadMatch[1];
+          if (!UPLOAD_FILENAME_RE.test(filename)) {
+            setSecurityHeaders(res);
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Nicht gefunden');
+            return;
+          }
+          const imgPath = path.resolve(uploadsDir, filename);
+          if (!imgPath.startsWith(uploadsDir)) {
+            sendJson(res, 403, { error: 'Zugriff verweigert.' });
+            return;
+          }
+          try {
+            const content = await fsp.readFile(imgPath);
+            const ext = path.extname(filename).toLowerCase();
+            setSecurityHeaders(res);
+            res.writeHead(200, {
+              'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+              'Cache-Control': 'public, max-age=31536000, immutable',
+              'Content-Length': content.length,
+            });
+            res.end(content);
+          } catch {
+            setSecurityHeaders(res);
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Nicht gefunden');
+          }
           return;
         }
         await serveStatic(req, res, parsedUrl);
@@ -438,6 +538,24 @@ function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public
         return;
       }
 
+      // POST /api/uploads (owner-only product image upload)
+      if (method === 'POST' && pathname === '/api/uploads') {
+        if (!requireOwner(req, res)) return;
+        const buf = await readRawBody(req, MAX_UPLOAD_BYTES);
+        const ext = detectImageExtension(buf);
+        if (!ext) {
+          sendJson(res, 400, {
+            error: 'Ungültiges Bildformat. Erlaubt sind PNG, JPG, WebP und GIF.',
+          });
+          return;
+        }
+        await fsp.mkdir(uploadsDir, { recursive: true });
+        const filename = `${crypto.randomUUID()}.${ext}`;
+        await fsp.writeFile(path.join(uploadsDir, filename), buf);
+        sendJson(res, 201, { imageUrl: `uploads/${filename}` });
+        return;
+      }
+
       // GET /api/export
       if (method === 'GET' && pathname === '/api/export') {
         if (!requireOwner(req, res)) return;
@@ -480,7 +598,7 @@ function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public
           return;
         }
         const url = sanitizeOptionalUrl(body.url);
-        const imageUrl = sanitizeOptionalUrl(body.imageUrl);
+        const imageUrl = sanitizeOptionalImageUrl(body.imageUrl);
         const price = sanitizeText(body.price, 40);
         const category = sanitizeText(body.category, 40) || 'Sonstiges';
         const priority = ALLOWED_PRIORITIES.has(body.priority) ? body.priority : 'normal';
@@ -559,7 +677,7 @@ function createApp({ store, auth, publicDir = path.join(__dirname, '..', 'public
             return;
           }
           const url = sanitizeOptionalUrl(body.url);
-          const imageUrl = sanitizeOptionalUrl(body.imageUrl);
+          const imageUrl = sanitizeOptionalImageUrl(body.imageUrl);
           const price = sanitizeText(body.price, 40);
           const category = sanitizeText(body.category, 40) || 'Sonstiges';
           const priority = ALLOWED_PRIORITIES.has(body.priority) ? body.priority : 'normal';

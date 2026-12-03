@@ -285,21 +285,26 @@
       </div>
 
       <div class="field">
-        <label for="wishImageUrl">Bild-URL (optional)</label>
-        <span id="wishImageHint" class="hint">Wird bei „Vorschau laden“ oft automatisch ausgefüllt.</span>
-        <input
-          type="url"
-          id="wishImageUrl"
-          name="imageUrl"
-          placeholder="https://.../bild.jpg"
-          aria-describedby="wishImageHint"
-          data-error="wishImageError"
-        >
+        <label for="wishImageUrl">Produktbild (optional)</label>
+        <span id="wishImageHint" class="hint">Wird beim Einfügen eines Links (z. B. Amazon) meist automatisch geladen – oder Bild hochladen bzw. per Strg+V einfügen.</span>
+        <div class="input-with-btn">
+          <input
+            type="text"
+            id="wishImageUrl"
+            name="imageUrl"
+            placeholder="https://.../bild.jpg oder Bild hochladen"
+            aria-describedby="wishImageHint"
+            data-error="wishImageError"
+          >
+          <input type="file" id="wishImageFile" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+          <button type="button" class="btn btn-outline" id="uploadImageBtn">Bild hochladen</button>
+        </div>
         <div id="wishImageError" class="error-msg">
-          <span role="img" aria-label="Fehler">⚠</span> Bitte gib eine gültige Bild-URL (https://...) ein.
+          <span role="img" aria-label="Fehler">⚠</span> Bitte gib eine gültige Bild-URL (https://...) ein oder lade ein Bild hoch.
         </div>
         <div class="image-preview-box hidden" id="wishImagePreviewWrap">
           <img id="wishImagePreview" alt="Vorschaubild">
+          <button type="button" class="image-remove-btn" id="removeImageBtn" aria-label="Bild entfernen">&times;</button>
         </div>
       </div>
 
@@ -316,6 +321,7 @@
         ></textarea>
       </div>
 
+      <div class="form-notice hidden" id="wishFormNotice" role="status"></div>
       <div class="form-alert hidden" id="wishFormError" role="alert"></div>
 
       <div class="dialog-footer">

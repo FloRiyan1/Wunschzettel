@@ -74,9 +74,13 @@ const els = {
   wishCategory: document.getElementById('wishCategory'),
   wishPriority: document.getElementById('wishPriority'),
   wishImageUrl: document.getElementById('wishImageUrl'),
+  wishImageFile: document.getElementById('wishImageFile'),
+  uploadImageBtn: document.getElementById('uploadImageBtn'),
+  removeImageBtn: document.getElementById('removeImageBtn'),
   wishImagePreviewWrap: document.getElementById('wishImagePreviewWrap'),
   wishImagePreview: document.getElementById('wishImagePreview'),
   wishNote: document.getElementById('wishNote'),
+  wishFormNotice: document.getElementById('wishFormNotice'),
   wishFormError: document.getElementById('wishFormError'),
   wishSubmitBtn: document.getElementById('wishSubmitBtn'),
 
@@ -158,6 +162,21 @@ function isSafeHttpUrl(raw) {
   } catch {
     return false;
   }
+}
+
+function isSafeImageUrl(raw) {
+  if (!raw || typeof raw !== 'string') return false;
+  if (/^\/?uploads\/[a-f0-9-]{36}\.(?:png|jpg|webp|gif)$/i.test(raw.trim())) {
+    return true;
+  }
+  return isSafeHttpUrl(raw);
+}
+
+function normalizeImageSrc(raw) {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('/uploads/')) return trimmed.slice(1);
+  return trimmed;
 }
 
 function extractDomain(raw) {
@@ -661,9 +680,9 @@ function createWishCard(item, { isOwner, canReorder, index, total }) {
   const media = document.createElement('div');
   media.className = 'wish-media';
 
-  if (isSafeHttpUrl(item.imageUrl)) {
+  if (isSafeImageUrl(item.imageUrl)) {
     const img = document.createElement('img');
-    img.src = item.imageUrl;
+    img.src = normalizeImageSrc(item.imageUrl);
     img.alt = item.title;
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
@@ -944,8 +963,8 @@ async function handleLogout() {
 
 // ---- Add / Edit Wish Dialog ----
 function updateImagePreview(url) {
-  if (isSafeHttpUrl(url)) {
-    els.wishImagePreview.src = url;
+  if (isSafeImageUrl(url)) {
+    els.wishImagePreview.src = normalizeImageSrc(url);
     els.wishImagePreviewWrap.classList.remove('hidden');
   } else {
     els.wishImagePreviewWrap.classList.add('hidden');
@@ -953,9 +972,45 @@ function updateImagePreview(url) {
   }
 }
 
+async function uploadImageFile(file) {
+  if (!file) return;
+  els.wishFormError.classList.add('hidden');
+  els.wishFormNotice.classList.add('hidden');
+  if (file.size > 5 * 1024 * 1024) {
+    els.wishFormError.textContent = 'Das Bild ist größer als 5 MB.';
+    els.wishFormError.classList.remove('hidden');
+    return;
+  }
+
+  els.uploadImageBtn.disabled = true;
+  els.uploadImageBtn.textContent = 'Lädt hoch...';
+  try {
+    const res = await fetch('api/uploads', {
+      method: 'POST',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+      credentials: 'same-origin',
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.error || 'Bild konnte nicht hochgeladen werden.');
+    }
+    els.wishImageUrl.value = data.imageUrl;
+    updateImagePreview(data.imageUrl);
+  } catch (err) {
+    els.wishFormError.textContent = err.message;
+    els.wishFormError.classList.remove('hidden');
+  } finally {
+    els.uploadImageBtn.disabled = false;
+    els.uploadImageBtn.textContent = 'Bild hochladen';
+    els.wishImageFile.value = '';
+  }
+}
+
 function openWishDialog(item = null) {
   els.wishForm.reset();
   els.wishFormError.classList.add('hidden');
+  els.wishFormNotice.classList.add('hidden');
 
   if (item) {
     els.wishDialogTitle.textContent = 'Wunsch bearbeiten';
@@ -984,6 +1039,7 @@ function openWishDialog(item = null) {
 async function handleFetchPreview() {
   const rawUrl = els.wishUrl.value.trim();
   els.wishFormError.classList.add('hidden');
+  els.wishFormNotice.classList.add('hidden');
   if (!rawUrl) {
     els.wishFormError.textContent = 'Bitte füge zuerst einen Produkt-Link ein.';
     els.wishFormError.classList.remove('hidden');
@@ -1008,13 +1064,16 @@ async function handleFetchPreview() {
     if (preview.description && !els.wishNote.value.trim()) {
       els.wishNote.value = preview.description;
     }
-    if (!preview.title && !preview.imageUrl && !preview.price) {
-      els.wishFormError.textContent =
-        'Für diesen Shop konnten keine automatischen Daten geladen werden. Du kannst die Felder einfach manuell ausfüllen.';
-      els.wishFormError.classList.remove('hidden');
+    if (preview.warning) {
+      els.wishFormNotice.textContent = preview.warning;
+      els.wishFormNotice.classList.remove('hidden');
+    } else if (!preview.title && !preview.imageUrl && !preview.price) {
+      els.wishFormNotice.textContent =
+        'Für diesen Shop konnten keine automatischen Daten geladen werden. Du kannst die Felder manuell ausfüllen und ein Bild hochladen oder per Strg+V einfügen.';
+      els.wishFormNotice.classList.remove('hidden');
     }
   } catch (err) {
-    els.wishFormError.textContent = `${err.message} Du kannst die Felder einfach manuell ausfüllen.`;
+    els.wishFormError.textContent = `${err.message} Du kannst die Felder manuell ausfüllen oder ein Bild per Strg+V einfügen.`;
     els.wishFormError.classList.remove('hidden');
   } finally {
     els.fetchPreviewBtn.disabled = false;
@@ -1026,14 +1085,24 @@ async function handleWishSubmit(e) {
   e.preventDefault();
   els.wishFormError.classList.add('hidden');
 
-  // Auto-prepend https:// only when no URI scheme was provided
+  // Auto-prepend https:// only when no URI scheme or local upload path was provided
   const rawUrl = els.wishUrl.value.trim();
   if (rawUrl && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawUrl)) {
     els.wishUrl.value = `https://${rawUrl}`;
   }
   const rawImg = els.wishImageUrl.value.trim();
-  if (rawImg && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawImg)) {
+  if (
+    rawImg &&
+    !/^\/?uploads\//i.test(rawImg) &&
+    !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawImg)
+  ) {
     els.wishImageUrl.value = `https://${rawImg}`;
+  }
+  if (els.wishImageUrl.value.trim() && !isSafeImageUrl(els.wishImageUrl.value.trim())) {
+    els.wishFormError.textContent = 'Bitte gib eine gültige Bild-URL (https://...) ein oder lade ein Bild hoch.';
+    els.wishFormError.classList.remove('hidden');
+    els.wishImageUrl.focus();
+    return;
   }
 
   if (!els.wishForm.checkValidity()) {
@@ -1302,6 +1371,41 @@ function bindEvents() {
   els.authForm.addEventListener('submit', handleAuthSubmit);
   els.wishForm.addEventListener('submit', handleWishSubmit);
   els.fetchPreviewBtn.addEventListener('click', handleFetchPreview);
+  els.wishUrl.addEventListener('paste', () => {
+    setTimeout(() => {
+      if (
+        els.wishUrl.value.trim() &&
+        !els.wishTitle.value.trim() &&
+        !els.wishImageUrl.value.trim() &&
+        !els.fetchPreviewBtn.disabled
+      ) {
+        handleFetchPreview();
+      }
+    }, 60);
+  });
+  els.uploadImageBtn.addEventListener('click', () => els.wishImageFile.click());
+  els.wishImageFile.addEventListener('change', () => {
+    const file = els.wishImageFile.files?.[0];
+    if (file) uploadImageFile(file);
+  });
+  els.removeImageBtn.addEventListener('click', () => {
+    els.wishImageUrl.value = '';
+    updateImagePreview('');
+  });
+  els.wishDialog.addEventListener('paste', (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          uploadImageFile(file);
+          return;
+        }
+      }
+    }
+  });
   els.wishImageUrl.addEventListener('input', () => updateImagePreview(els.wishImageUrl.value.trim()));
   els.wishImagePreview.addEventListener('error', () => {
     els.wishImagePreviewWrap.classList.add('hidden');

@@ -325,6 +325,55 @@ describe('Wunschzettel API & Security', () => {
       body: { password: 'neues-passwort-456' },
     });
     assert.equal(loginNew.status, 200);
+    ownerCookie = loginNew.cookie;
+  });
+
+  it('allows owner to upload product images and rejects invalid files', async () => {
+    // Reject unauthenticated upload
+    const tinyPng = Buffer.from(
+      '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
+      'hex'
+    );
+    const unauth = await fetch(`${baseUrl}/api/uploads`, {
+      method: 'POST',
+      body: tinyPng,
+    });
+    assert.equal(unauth.status, 401);
+
+    // Reject non-image data
+    const invalid = await fetch(`${baseUrl}/api/uploads`, {
+      method: 'POST',
+      headers: { Cookie: ownerCookie },
+      body: Buffer.from('not a real image payload'),
+    });
+    assert.equal(invalid.status, 400);
+
+    // Valid PNG upload
+    const uploaded = await fetch(`${baseUrl}/api/uploads`, {
+      method: 'POST',
+      headers: { Cookie: ownerCookie, 'Content-Type': 'image/png' },
+      body: tinyPng,
+    });
+    assert.equal(uploaded.status, 201);
+    const { imageUrl } = await uploaded.json();
+    assert.match(imageUrl, /^uploads\/[a-f0-9-]{36}\.png$/);
+
+    // Serve uploaded image directly and via subpath
+    const imgDirect = await fetch(`${baseUrl}/${imageUrl}`);
+    assert.equal(imgDirect.status, 200);
+    assert.equal(imgDirect.headers.get('content-type'), 'image/png');
+
+    const imgSub = await fetch(`${baseUrl}/wunschzettel/${imageUrl}`);
+    assert.equal(imgSub.status, 200);
+
+    // Attach uploaded image to a wish
+    const itemRes = await request(baseUrl, '/api/items', {
+      method: 'POST',
+      cookie: ownerCookie,
+      body: { title: 'Mit Foto', imageUrl },
+    });
+    assert.equal(itemRes.status, 201);
+    assert.equal(itemRes.json.item.imageUrl, imageUrl);
   });
 });
 
@@ -370,5 +419,121 @@ describe('Helpers & SSRF Protection', () => {
     assert.equal(meta.imageUrl, 'https://shop.example.com/img/espresso.jpg');
     assert.equal(meta.price, '39,90 €');
     assert.equal(meta.description, 'Klassischer Kocher für 4 Tassen');
+  });
+
+  it('extracts title, high-res image, and price from Amazon product HTML', () => {
+    const amazonHtml = `
+      <html><head><title>Sony WH-1000XM5 : Amazon.de: Elektronik</title></head>
+      <body>
+        <span id="productTitle">   Sony WH-1000XM5 Kopfhörer   </span>
+        <div id="corePriceDisplay_desktop_feature_div">
+          <span class="a-price"><span class="a-offscreen">299,00 €</span></span>
+        </div>
+        <img id="landingImage" data-a-dynamic-image="{&quot;https://m.media-amazon.com/images/I/small.jpg&quot;:[300,300],&quot;https://m.media-amazon.com/images/I/large.jpg&quot;:[1200,1200]}">
+      </body></html>
+    `;
+    const meta = parseHtmlMetadata(amazonHtml, 'https://www.amazon.de/Sony-WH-1000XM5/dp/B09Y2MYL5C');
+    assert.equal(meta.title, 'Sony WH-1000XM5 Kopfhörer');
+    assert.equal(meta.imageUrl, 'https://m.media-amazon.com/images/I/large.jpg');
+    assert.equal(meta.price, '299,00 €');
+    assert.equal(meta.warning, undefined);
+  });
+
+  it('detects Amazon CAPTCHA pages and falls back to clean URL slug title', () => {
+    const captchaHtml = `
+      <html><head><title>Robot Check</title></head>
+      <body><form action="/errors/validateCaptcha">api-services-support@amazon.com</form></body></html>
+    `;
+    const meta = parseHtmlMetadata(
+      captchaHtml,
+      'https://www.amazon.de/Lego-Botanicals-Bonsai-Baum/dp/B08G4B156S/ref=sr_1_1'
+    );
+    assert.equal(meta.title, 'Lego Botanicals Bonsai Baum');
+    assert.equal(meta.imageUrl, '');
+    assert.match(meta.warning, /Bot-Schutz/);
+  });
+
+  it('extracts Otto microdata, protocol-relative images, and strips shop suffix', () => {
+    const ottoHtml = `
+      <html><head>
+        <title>Winterjacke mit Kapuze online kaufen | OTTO</title>
+        <meta property="og:image" content="//i.otto.de/i/otto/abc123.jpg">
+      </head><body>
+        <span itemprop="price" content="89.99">89,99 €</span>
+        <meta itemprop="priceCurrency" content="EUR">
+      </body></html>
+    `;
+    const meta = parseHtmlMetadata(ottoHtml, 'https://www.otto.de/p/winterjacke-mit-kapuze-123456789/');
+    assert.equal(meta.title, 'Winterjacke mit Kapuze');
+    assert.equal(meta.imageUrl, 'https://i.otto.de/i/otto/abc123.jpg');
+    assert.equal(meta.price, '89,99 €');
+  });
+
+  it('extracts Zalando ProductGroup/hasVariant JSON-LD and handles Akamai block cleanly', () => {
+    const zalandoHtml = `
+      <html><head>
+        <title>Nike Air Force 1 Sneaker | Zalando</title>
+        <script type="application/ld+json">
+          {
+            "@type": "ProductGroup",
+            "name": "Nike Sportswear AIR FORCE 1",
+            "hasVariant": [{
+              "@type": "Product",
+              "image": ["https://img01.ztat.net/article/spp-media-p1/airforce.jpg"],
+              "offers": {"@type": "AggregateOffer", "lowPrice": "119.95", "priceCurrency": "EUR"}
+            }]
+          }
+        </script>
+      </head><body></body></html>
+    `;
+    const meta = parseHtmlMetadata(
+      zalandoHtml,
+      'https://www.zalando.de/nike-sportswear-air-force-1-sneaker-low-ni112o00g-a11.html'
+    );
+    assert.equal(meta.title, 'Nike Sportswear AIR FORCE 1');
+    assert.equal(meta.imageUrl, 'https://img01.ztat.net/article/spp-media-p1/airforce.jpg');
+    assert.equal(meta.price, '119,95 €');
+
+    const blockedHtml = `<html><head><title>Access Denied</title></head><body>Access Denied</body></html>`;
+    const blocked = parseHtmlMetadata(
+      blockedHtml,
+      'https://www.zalando.de/nike-sportswear-air-force-1-sneaker-low-ni112o00g-a11.html'
+    );
+    assert.equal(blocked.title, 'Nike Sportswear Air Force 1 Sneaker Low');
+    assert.match(blocked.warning, /Zalando.*Bot-Schutz/);
+  });
+
+  it('extracts H&M and C&A product details from __NEXT_DATA__', () => {
+    const hmHtml = `
+      <html><head><title>Relaxed Fit Hoodie | H&amp;M DE</title></head>
+      <body>
+        <script id="__NEXT_DATA__" type="application/json">
+          {
+            "props": {
+              "pageProps": {
+                "product": {
+                  "articleCode": "1234567001",
+                  "productName": "Relaxed Fit Hoodie",
+                  "whitePriceValue": 29.99,
+                  "images": [{"baseUrl": "https://image.hm.com/assets/hm/hoodie.jpg"}]
+                }
+              }
+            }
+          }
+        </script>
+      </body></html>
+    `;
+    const hm = parseHtmlMetadata(hmHtml, 'https://www2.hm.com/de_de/productpage.1234567001.html');
+    assert.equal(hm.title, 'Relaxed Fit Hoodie');
+    assert.equal(hm.imageUrl, 'https://image.hm.com/assets/hm/hoodie.jpg');
+    assert.equal(hm.price, '29,99 €');
+
+    const caBlockedHtml = `<html><head><title>Just a moment...</title></head><body>__cf_chl_opt</body></html>`;
+    const caBlocked = parseHtmlMetadata(
+      caBlockedHtml,
+      'https://www.c-and-a.com/de/de/shop/strickpullover-kaschmir-2214567/1'
+    );
+    assert.equal(caBlocked.title, 'Strickpullover Kaschmir');
+    assert.match(caBlocked.warning, /C&A.*Bot-Schutz/);
   });
 });
