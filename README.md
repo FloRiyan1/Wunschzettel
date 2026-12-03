@@ -22,7 +22,7 @@ node server.js
 Öffne anschließend im Browser:
 
 ```text
-http://localhost:3000
+http://localhost:3001
 ```
 
 Beim ersten Besuch klickst du oben rechts auf **„Einrichten“** (oder im Begrüßungsbanner auf **„Passwort festlegen“**) und wählst dein Passwort.
@@ -31,7 +31,6 @@ Beim ersten Besuch klickst du oben rechts auf **„Einrichten“** (oder im Begr
 
 | Variable | Standard | Beschreibung |
 | --- | --- | --- |
-| `PORT` | `3000` | Port des Webservers |
 | `HOST` | `0.0.0.0` | Netzwerk-Interface |
 | `DATA_FILE` | `./data/wishlist.json` | Speicherort der Datendatei |
 | `ADMIN_PASSWORD` | *(leer)* | Optional festes Passwort (überschreibt das im Browser gespeicherte Passwort) |

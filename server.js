@@ -6,7 +6,7 @@ const { WishlistStore } = require('./src/store');
 const { AuthManager } = require('./src/auth');
 const { createApp } = require('./src/app');
 
-const PORT = Number.parseInt(process.env.PORT || '3000', 10);
+const PORT = 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'wishlist.json');
 
